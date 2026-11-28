@@ -5,6 +5,8 @@ import QuartzCore
 struct PieItem {
     let title: String
     let icon: CGImage?
+    var isFrontmost = false // gets a dot under its icon
+    var isHidden = false    // ⌘H-hidden apps are drawn dimmed
 }
 
 /// Layer-backed view that renders the pie with Core Animation.
@@ -28,7 +30,9 @@ final class PieView: NSView {
     private let highlightLayer = CAShapeLayer()
     private let labelLayer = CATextLayer()
     private var iconLayers: [CALayer] = []
+    private let frontDot = CALayer()
     private var items: [PieItem] = []
+    private var animationGeneration = 0
 
     private var center: CGPoint { CGPoint(x: bounds.midX, y: bounds.midY) }
     private var iconRadius: CGFloat { (Self.outerRadius + Self.innerRadius) / 2 }
@@ -50,6 +54,11 @@ final class PieView: NSView {
         labelLayer.fontSize = 12
         labelLayer.font = NSFont.systemFont(ofSize: 12, weight: .medium)
         root.addSublayer(labelLayer)
+
+        frontDot.bounds = CGRect(x: 0, y: 0, width: 5, height: 5)
+        frontDot.cornerRadius = 2.5
+        frontDot.isHidden = true
+        root.addSublayer(frontDot)
 
         setAccessibilityRole(.group)
         setAccessibilityLabel("App switcher")
@@ -101,6 +110,15 @@ final class PieView: NSView {
             l.bounds = CGRect(x: 0, y: 0, width: size, height: size)
             l.position = CGPoint(x: center.x + p.x, y: center.y + p.y)
             l.transform = CATransform3DIdentity
+            l.opacity = newItems[i].isHidden ? 0.45 : 1
+        }
+
+        if let front = newItems.firstIndex(where: \.isFrontmost) {
+            let p = geometry.iconCenter(of: front, radius: iconRadius)
+            frontDot.position = CGPoint(x: center.x + p.x, y: center.y + p.y - size / 2 - 6)
+            frontDot.isHidden = false
+        } else {
+            frontDot.isHidden = true
         }
 
         labelLayer.contentsScale = scale
@@ -137,6 +155,62 @@ final class PieView: NSView {
         }
         CATransaction.commit()
         return true
+    }
+
+    // MARK: - Open / close animation
+
+    private static var reduceMotion: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+
+    /// Scale-and-fade in (fade only with Reduce Motion). GPU-driven, ~0.14 s.
+    func animateIn() {
+        guard let root = layer else { return }
+        animationGeneration += 1
+        root.removeAllAnimations()
+        root.opacity = 1
+        root.sublayerTransform = CATransform3DIdentity
+
+        let fade = CABasicAnimation(keyPath: "opacity")
+        fade.fromValue = 0
+        fade.toValue = 1
+        var anims: [CAAnimation] = [fade]
+        if !Self.reduceMotion {
+            let scale = CABasicAnimation(keyPath: "sublayerTransform")
+            scale.fromValue = NSValue(caTransform3D: scaledAroundCenter(0.82))
+            scale.toValue = NSValue(caTransform3D: CATransform3DIdentity)
+            anims.append(scale)
+        }
+        let group = CAAnimationGroup()
+        group.animations = anims
+        group.duration = 0.14
+        group.timingFunction = CAMediaTimingFunction(name: .easeOut)
+        root.add(group, forKey: "open")
+    }
+
+    /// Quick fade (and slight shrink) out, then `completion`. Skipped if the pie
+    /// is reopened before it finishes.
+    func animateOut(completion: @escaping () -> Void) {
+        guard let root = layer else { completion(); return }
+        animationGeneration += 1
+        let generation = animationGeneration
+        root.removeAllAnimations()
+
+        CATransaction.begin()
+        CATransaction.setAnimationDuration(0.1)
+        CATransaction.setAnimationTimingFunction(CAMediaTimingFunction(name: .easeIn))
+        CATransaction.setCompletionBlock { [weak self] in
+            guard self?.animationGeneration == generation else { return }
+            completion()
+        }
+        root.opacity = 0
+        if !Self.reduceMotion { root.sublayerTransform = scaledAroundCenter(0.92) }
+        CATransaction.commit()
+    }
+
+    private func scaledAroundCenter(_ s: CGFloat) -> CATransform3D {
+        let c = center
+        var t = CATransform3DMakeTranslation(c.x, c.y, 0)
+        t = CATransform3DScale(t, s, s, 1)
+        return CATransform3DTranslate(t, -c.x, -c.y, 0)
     }
 
     // MARK: - Drawing helpers
@@ -181,6 +255,13 @@ final class PieView: NSView {
             hubLayer.fillColor = NSColor.controlBackgroundColor.cgColor
             highlightLayer.fillColor = NSColor.controlAccentColor.withAlphaComponent(0.35).cgColor
             labelLayer.foregroundColor = NSColor.labelColor.cgColor
+            frontDot.backgroundColor = NSColor.secondaryLabelColor.cgColor
+            // Increase Contrast: solid background and a stronger outline.
+            if NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast {
+                discLayer.fillColor = NSColor.windowBackgroundColor.cgColor
+                discLayer.strokeColor = NSColor.labelColor.cgColor
+                highlightLayer.fillColor = NSColor.controlAccentColor.withAlphaComponent(0.6).cgColor
+            }
         }
         // Cheap shadow: give Core Animation the shape so it doesn't rasterize alpha.
         discLayer.shadowPath = discLayer.path

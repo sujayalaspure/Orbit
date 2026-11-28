@@ -15,6 +15,8 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate,
     private let holdLabel = NSTextField(labelWithString: "")
     private let positionPopup = NSPopUpButton()
     private let hapticsCheck = NSButton(checkboxWithTitle: "Haptic feedback on the trackpad", target: nil, action: nil)
+    private let soundsCheck = NSButton(checkboxWithTitle: "Sounds when hovering and switching", target: nil, action: nil)
+    private let orderPopup = NSPopUpButton()
     private let loginCheck = NSButton(checkboxWithTitle: "Launch Orbit at login", target: nil, action: nil)
     private let table = NSTableView()
     private let addRemove = NSSegmentedControl()
@@ -73,6 +75,17 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate,
 
         hapticsCheck.target = self
         hapticsCheck.action = #selector(hapticsChanged)
+        soundsCheck.target = self
+        soundsCheck.action = #selector(soundsChanged)
+        let feedback = NSStackView(views: [hapticsCheck, soundsCheck])
+        feedback.orientation = .vertical
+        feedback.alignment = .leading
+        feedback.spacing = 6
+
+        orderPopup.addItems(withTitles: AppOrder.allCases.map(\.title))
+        orderPopup.target = self
+        orderPopup.action = #selector(orderChanged)
+
         loginCheck.target = self
         loginCheck.action = #selector(loginChanged)
 
@@ -80,7 +93,8 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate,
             [label("Open the pie by holding:"), triggerPopup],
             [label("Hold for:"), holdRow],
             [label("Show the pie:"), positionPopup],
-            [label("Feedback:"), hapticsCheck],
+            [label("Order apps:"), orderPopup],
+            [label("Feedback:"), feedback],
             [label("Startup:"), loginCheck],
         ])
         grid.rowSpacing = 10
@@ -167,6 +181,8 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate,
         updateHoldLabel()
         positionPopup.selectItem(at: PiePosition.allCases.firstIndex(of: settings.piePosition) ?? 0)
         hapticsCheck.state = settings.hapticsEnabled ? .on : .off
+        soundsCheck.state = settings.soundsEnabled ? .on : .off
+        orderPopup.selectItem(at: AppOrder.allCases.firstIndex(of: settings.appOrder) ?? 0)
         loginCheck.state = settings.launchAtLogin ? .on : .off
         excluded = settings.excludedBundleIDs
         table.reloadData()
@@ -217,6 +233,14 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate,
 
     @objc private func hapticsChanged() {
         settings.hapticsEnabled = hapticsCheck.state == .on
+    }
+
+    @objc private func soundsChanged() {
+        settings.soundsEnabled = soundsCheck.state == .on
+    }
+
+    @objc private func orderChanged() {
+        settings.appOrder = AppOrder.allCases[orderPopup.indexOfSelectedItem]
     }
 
     @objc private func loginChanged() {

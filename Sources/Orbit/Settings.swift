@@ -22,6 +22,16 @@ enum TriggerKey: String, CaseIterable {
         }
     }
 
+    /// Carbon modifier mask, for hot keys pressed while the trigger is held.
+    var carbonModifier: UInt32 {
+        switch self {
+        case .option: 0x0800 // optionKey
+        case .control: 0x1000 // controlKey
+        case .command: 0x0100 // cmdKey
+        case .shift: 0x0200 // shiftKey
+        }
+    }
+
     var title: String {
         switch self {
         case .option: "⌥ Option"
@@ -43,6 +53,17 @@ enum PiePosition: String, CaseIterable {
     }
 }
 
+enum AppOrder: String, CaseIterable {
+    case recent, launch
+
+    var title: String {
+        switch self {
+        case .recent: "Recently used first"
+        case .launch: "Launch order"
+        }
+    }
+}
+
 /// User preferences, stored in UserDefaults. Values are read on demand (cheap),
 /// and `didChange` is posted after every write so live components can update.
 final class Settings {
@@ -58,6 +79,8 @@ final class Settings {
         static let position = "piePosition"
         static let haptics = "hapticsEnabled"
         static let excluded = "excludedBundleIDs"
+        static let sounds = "soundsEnabled"
+        static let order = "appOrder"
     }
 
     private init() {
@@ -67,7 +90,19 @@ final class Settings {
             Key.position: PiePosition.mouse.rawValue,
             Key.haptics: true,
             Key.excluded: [String](),
+            Key.sounds: true,
+            Key.order: AppOrder.recent.rawValue,
         ])
+    }
+
+    var soundsEnabled: Bool {
+        get { defaults.bool(forKey: Key.sounds) }
+        set { set(newValue, Key.sounds) }
+    }
+
+    var appOrder: AppOrder {
+        get { AppOrder(rawValue: defaults.string(forKey: Key.order) ?? "") ?? .recent }
+        set { set(newValue.rawValue, Key.order) }
     }
 
     var triggerKey: TriggerKey {

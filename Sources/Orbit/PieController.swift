@@ -3,19 +3,21 @@ import Carbon.HIToolbox
 
 /// Owns the panel and the open/select/close lifecycle.
 ///
-/// Interaction model (both modes, no setting needed):
-/// - Keep holding the trigger, point at a slice, release → switch to it.
-/// - Release without pointing at a slice → the pie closes. While holding, a click
-///   on a slice also switches; Esc or a click outside closes it.
+/// Interaction model:
+/// - Keep holding the trigger, point at a slice (or press 1–9 / arrow keys), release → switch to it.
+/// - Release without a selection, press Esc, or click outside → the pie closes.
+/// - Clicking a slice while holding also switches.
 ///
 /// Resource notes: nothing runs while the pie is closed. Mouse monitors and the
 /// temporary navigation hot keys exist only while it is visible.
 final class PieController {
-    private enum State { case hidden, holding, sticky }
+    private enum State { case hidden, holding }
 
     private let panel = PiePanel()
     private let pieView: PieView
     private let provider = RunningAppsProvider()
+    private let sounds = SoundPlayer()
+    private let haptics = NSHapticFeedbackManager.defaultPerformer
 
     private var state: State = .hidden
     private var apps: [NSRunningApplication] = []
@@ -23,7 +25,6 @@ final class PieController {
     private var flickOrigin: CGPoint = .zero // pointer position when the pie opened
     private var monitors: [Any] = []
     private var navHotkeys: [UInt32] = []
-    private let haptics = NSHapticFeedbackManager.defaultPerformer
 
     init() {
         let size = PieView.diameter
@@ -35,11 +36,7 @@ final class PieController {
     // MARK: - Trigger
 
     func triggerPressed() {
-        switch state {
-        case .hidden: show()
-        case .sticky: hide() // pressing the trigger again closes
-        case .holding: break
-        }
+        if case .hidden = state { show() }
     }
 
     func triggerReleased() {
@@ -47,7 +44,7 @@ final class PieController {
         if pieView.selectedIndex != nil {
             commitSelection()
         } else {
-            hide() // released without pointing at an app: dismiss
+            hide() // released without choosing an app: dismiss
         }
     }
 
@@ -60,14 +57,20 @@ final class PieController {
         let settings = Settings.shared
 
         provider.excludedBundleIDs = Set(settings.excludedBundleIDs)
-        apps = provider.apps()
+        var running = provider.apps()
+        if settings.appOrder == .recent { running = RecentOrder.sorted(running) }
+        apps = running
         provider.prune(keeping: apps)
+
         let iconPoints = PieGeometry(count: apps.count, outerRadius: PieView.outerRadius,
                                      deadZoneRadius: PieView.innerRadius)
             .iconSize(radius: (PieView.outerRadius + PieView.innerRadius) / 2, maxSize: PieView.maxIconSize)
+        let frontPID = NSWorkspace.shared.frontmostApplication?.processIdentifier
         let items = apps.map { app in
             PieItem(title: app.localizedName ?? "App",
-                    icon: provider.icon(for: app, points: iconPoints, scale: scale))
+                    icon: provider.icon(for: app, points: iconPoints, scale: scale),
+                    isFrontmost: app.processIdentifier == frontPID,
+                    isHidden: app.isHidden)
         }
         pieView.setItems(items, scale: scale)
 
@@ -88,6 +91,7 @@ final class PieController {
         pieCenter = CGPoint(x: origin.x + size / 2, y: origin.y + size / 2)
         flickOrigin = mouse
         panel.setFrameOrigin(origin)
+        pieView.animateIn()
         panel.orderFrontRegardless()
 
         state = .holding
@@ -96,16 +100,21 @@ final class PieController {
     }
 
     private func hide() {
+        guard case .holding = state else { return }
         stopMonitoring()
-        panel.orderOut(nil)
-        pieView.select(nil)
-        apps = []
         state = .hidden
+        apps = []
+        pieView.animateOut { [weak self] in
+            guard let self, case .hidden = self.state else { return }
+            self.panel.orderOut(nil)
+            self.pieView.select(nil)
+        }
     }
 
     private func commitSelection() {
         guard let index = pieView.selectedIndex, index < apps.count else { hide(); return }
         let app = apps[index]
+        sounds.play(.select)
         hide()
         activate(app)
     }
@@ -139,27 +148,28 @@ final class PieController {
             return event
         }) { monitors.append(m) }
 
-        // Keyboard: temporary Carbon hot keys, so no Accessibility permission is needed.
+        // Keyboard: temporary Carbon hot keys (no Accessibility permission needed).
+        // Registered with the trigger modifier, since the user is still holding it,
+        // and without it, in case they let go of the modifier mid-gesture.
         let hk = HotkeyCenter.shared
+        let held = Settings.shared.triggerKey.carbonModifier
         func add(_ key: Int, _ action: @escaping () -> Void) {
-            let id = hk.register(keyCode: UInt32(key), modifiers: 0, onPress: action)
-            if id != 0 { navHotkeys.append(id) }
+            for mods in [held, 0] {
+                let id = hk.register(keyCode: UInt32(key), modifiers: mods, onPress: action)
+                if id != 0 { navHotkeys.append(id) }
+            }
         }
         add(kVK_Escape) { [weak self] in self?.hide() }
         add(kVK_Return) { [weak self] in self?.commitSelection() }
-        add(kVK_ANSI_KeypadEnter) { [weak self] in self?.commitSelection() }
         add(kVK_RightArrow) { [weak self] in self?.step(1) }
         add(kVK_DownArrow) { [weak self] in self?.step(1) }
         add(kVK_LeftArrow) { [weak self] in self?.step(-1) }
         add(kVK_UpArrow) { [weak self] in self?.step(-1) }
+        // 1–9 highlight a slice; releasing the trigger then switches to it.
         let digitKeys = [kVK_ANSI_1, kVK_ANSI_2, kVK_ANSI_3, kVK_ANSI_4, kVK_ANSI_5,
                          kVK_ANSI_6, kVK_ANSI_7, kVK_ANSI_8, kVK_ANSI_9]
         for (i, key) in digitKeys.prefix(apps.count).enumerated() {
-            add(key) { [weak self] in
-                guard let self else { return }
-                self.pieView.select(i)
-                self.commitSelection()
-            }
+            add(key) { [weak self] in self?.highlight(i) }
         }
     }
 
@@ -173,27 +183,24 @@ final class PieController {
     private func updateSelection(for mouse: CGPoint) {
         let offset = CGPoint(x: mouse.x - pieCenter.x, y: mouse.y - pieCenter.y)
         let overPie = hypot(offset.x, offset.y) <= PieView.outerRadius + PieView.margin
-        var index: Int?
-        if overPie {
-            index = pieView.geometry.sliceIndex(at: offset)
-        } else if case .holding = state {
-            // Flicking: measure direction from where the pointer was when the pie opened.
-            // (Same as the pie centre in "at mouse" mode; differs in "centre of screen".)
-            index = pieView.geometry.sliceIndex(at: CGPoint(x: mouse.x - flickOrigin.x,
-                                                            y: mouse.y - flickOrigin.y))
-        }
-        // In sticky mode only the pie itself selects, so a click elsewhere just closes.
-        if pieView.select(index), index != nil, Settings.shared.hapticsEnabled {
-            haptics.perform(.alignment, performanceTime: .now)
-        }
+        // Over the pie: use its real geometry. Elsewhere: measure the flick direction
+        // from where the pointer was when the pie opened (matters in centre-of-screen mode).
+        let index = overPie
+            ? pieView.geometry.sliceIndex(at: offset)
+            : pieView.geometry.sliceIndex(at: CGPoint(x: mouse.x - flickOrigin.x, y: mouse.y - flickOrigin.y))
+        highlight(index)
+    }
+
+    private func highlight(_ index: Int?) {
+        guard pieView.select(index), index != nil else { return }
+        if Settings.shared.hapticsEnabled { haptics.perform(.alignment, performanceTime: .now) }
+        sounds.play(.hover)
     }
 
     private func step(_ delta: Int) {
         guard !apps.isEmpty else { return }
-        if case .holding = state { state = .sticky }
         let current = pieView.selectedIndex ?? (delta > 0 ? -1 : 0)
-        let next = (current + delta + apps.count) % apps.count
-        pieView.select(next)
+        highlight((current + delta + apps.count) % apps.count)
     }
 
     private func handleClick(insidePanel: Bool) {
