@@ -11,6 +11,14 @@ A lightweight pie menu for macOS. Press a hotkey, flick toward an app, done.
 - Using ⌥ for anything else (⌥E, ⌥⌘…, ⌥-click) cancels the hold, so normal shortcuts aren't affected.
 - Works over full-screen apps and on every Space; never steals focus while open.
 
+**Settings** (menu-bar icon → Settings…, ⌘, or open the app again):
+- Trigger key: ⌥ Option, ⌃ Control, ⌘ Command or ⇧ Shift
+- Hold duration: 0.2–1.5 s (default 0.6 s)
+- Pie position: at the mouse pointer or centre of the screen
+- Haptic feedback on/off
+- Launch at login
+- Hidden apps: apps that never appear in the pie
+
 **Permission:** the first launch asks for **Input Monitoring** (System Settings → Privacy & Security). Orbit only listens for modifier-key changes and never reads what you type.
 
 ## Performance goals

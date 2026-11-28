@@ -14,8 +14,11 @@ final class ModifierHoldTrigger {
     var onActivate: (() -> Void)?
     var onRelease: (() -> Void)?
 
-    let holdDuration: TimeInterval
-    private let modifier: CGEventFlags
+    /// Both can change at runtime (from Settings); they take effect on the next press.
+    var holdDuration: TimeInterval
+    var modifier: CGEventFlags {
+        didSet { if isModifierDown { modifierWentUp() } }
+    }
 
     private var flagsTap: CFMachPort?
     private var cancelTap: CFMachPort?

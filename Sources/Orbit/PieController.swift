@@ -19,7 +19,8 @@ final class PieController {
 
     private var state: State = .hidden
     private var apps: [NSRunningApplication] = []
-    private var pieCenter: CGPoint = .zero // screen coordinates
+    private var pieCenter: CGPoint = .zero   // screen coordinates
+    private var flickOrigin: CGPoint = .zero // pointer position when the pie opened
     private var monitors: [Any] = []
     private var navHotkeys: [UInt32] = []
     private let haptics = NSHapticFeedbackManager.defaultPerformer
@@ -56,7 +57,9 @@ final class PieController {
         let mouse = NSEvent.mouseLocation
         let screen = NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) } ?? NSScreen.main
         let scale = screen?.backingScaleFactor ?? 2
+        let settings = Settings.shared
 
+        provider.excludedBundleIDs = Set(settings.excludedBundleIDs)
         apps = provider.apps()
         provider.prune(keeping: apps)
         let iconPoints = PieGeometry(count: apps.count, outerRadius: PieView.outerRadius,
@@ -68,14 +71,22 @@ final class PieController {
         }
         pieView.setItems(items, scale: scale)
 
-        // Centre on the pointer, nudged inward so the whole pie stays on screen.
+        // Centre on the pointer (or the screen), nudged inward so the whole pie stays on screen.
         let size = PieView.diameter
-        var origin = CGPoint(x: mouse.x - size / 2, y: mouse.y - size / 2)
+        let anchor: CGPoint
+        switch settings.piePosition {
+        case .mouse: anchor = mouse
+        case .screenCenter:
+            let f = screen?.visibleFrame ?? .zero
+            anchor = CGPoint(x: f.midX, y: f.midY)
+        }
+        var origin = CGPoint(x: anchor.x - size / 2, y: anchor.y - size / 2)
         if let visible = screen?.visibleFrame {
             origin.x = min(max(origin.x, visible.minX), visible.maxX - size)
             origin.y = min(max(origin.y, visible.minY), visible.maxY - size)
         }
         pieCenter = CGPoint(x: origin.x + size / 2, y: origin.y + size / 2)
+        flickOrigin = mouse
         panel.setFrameOrigin(origin)
         panel.orderFrontRegardless()
 
@@ -161,12 +172,18 @@ final class PieController {
 
     private func updateSelection(for mouse: CGPoint) {
         let offset = CGPoint(x: mouse.x - pieCenter.x, y: mouse.y - pieCenter.y)
-        var index = pieView.geometry.sliceIndex(at: offset)
-        // In sticky mode only the pie itself selects, so a click elsewhere just closes.
-        if case .sticky = state, hypot(offset.x, offset.y) > PieView.outerRadius + PieView.margin {
-            index = nil
+        let overPie = hypot(offset.x, offset.y) <= PieView.outerRadius + PieView.margin
+        var index: Int?
+        if overPie {
+            index = pieView.geometry.sliceIndex(at: offset)
+        } else if case .holding = state {
+            // Flicking: measure direction from where the pointer was when the pie opened.
+            // (Same as the pie centre in "at mouse" mode; differs in "centre of screen".)
+            index = pieView.geometry.sliceIndex(at: CGPoint(x: mouse.x - flickOrigin.x,
+                                                            y: mouse.y - flickOrigin.y))
         }
-        if pieView.select(index), index != nil {
+        // In sticky mode only the pie itself selects, so a click elsewhere just closes.
+        if pieView.select(index), index != nil, Settings.shared.hapticsEnabled {
             haptics.perform(.alignment, performanceTime: .now)
         }
     }
