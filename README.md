@@ -1,6 +1,12 @@
 # Orbit
 
-A lightweight pie menu for macOS. Press a hotkey, flick toward an app, done.
+<p align="center">
+  <img src="docs/hero.png" alt="Orbit: a pie menu of app icons around the pointer, with Mail highlighted" width="800">
+</p>
+
+A lightweight pie menu for macOS. Hold ⌥, flick toward an app, done.
+
+**[Download the latest release](../../releases/latest)**
 
 ## Features
 
