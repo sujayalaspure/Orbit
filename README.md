@@ -78,3 +78,7 @@ The app bundle is written to `build/Orbit.app`. Open `Package.swift` in Xcode to
 Download `Orbit-<version>.zip` from [Releases](../../releases), unzip, and move `Orbit.app` to Applications.
 The build is ad-hoc signed (not notarized), so the first time: right-click `Orbit.app` → **Open** → **Open**,
 or run `xattr -dr com.apple.quarantine /Applications/Orbit.app`. Then allow **Input Monitoring** when asked.
+
+## License
+
+[MIT](LICENSE)
