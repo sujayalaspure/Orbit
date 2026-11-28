@@ -12,15 +12,17 @@ A lightweight pie menu for macOS. Press a hotkey, flick toward an app, done.
 - Apps are ordered most-recently-used first (or by launch order). The frontmost app has a dot under it; ⌘H-hidden apps are dimmed.
 - Smooth scale-and-fade open/close, subtle hover/switch sounds and trackpad haptics.
 - Respects Reduce Motion (fade only) and Increase Contrast (solid background).
+- **Launcher ring:** press **Tab** or **scroll** while the pie is open to switch between running apps and your pinned apps, folders, files and websites. Pinned apps that are running get a dot. Can be turned off in Settings.
 
-**Settings** (menu-bar icon → Settings…, ⌘, or open the app again):
+**Settings** (menu-bar icon → Settings…, ⌘, or open the app again), in three tabs:
 - Trigger key: ⌥ Option, ⌃ Control, ⌘ Command or ⇧ Shift
 - Hold duration: 0.2–1.5 s (default 0.6 s)
 - Pie position: at the mouse pointer or centre of the screen
 - App order: recently used first or launch order
 - Haptic feedback and sounds on/off
 - Launch at login
-- Hidden apps: apps that never appear in the pie
+- Hidden apps: apps that never appear in the Running ring
+- Launcher: turn the ring on/off; pin items with +, by dropping from Finder, or add a website; drag to reorder
 
 **Permission:** the first launch asks for **Input Monitoring** (System Settings → Privacy & Security). Orbit only listens for modifier-key changes and never reads what you type.
 
@@ -33,7 +35,7 @@ Resource use is the top priority.
 | Memory footprint | ~13 MB |
 | CPU | 0% |
 | Idle wakeups | 0 |
-| Binary size | ~200 KB |
+| Binary size | ~290 KB |
 
 How:
 - Pure AppKit + Core Animation, with no SwiftUI runtime.
@@ -43,6 +45,7 @@ How:
 - Icons rasterized once at the exact pixel size, cached per process, and pruned when apps quit.
 - "Recently used" order is read from the window stack when the pie opens. Observing app-switch notifications instead would keep ~5 MB resident.
 - Sounds are built-in system sounds, loaded on first use only.
+- Launcher icons are rendered once when pinned and cached as PNGs in `~/Library/Application Support/Orbit`; pinned files are stored as bookmarks so they survive moves and renames.
 
 ## Build
 
@@ -59,7 +62,7 @@ The app bundle is written to `build/Orbit.app`. Open `Package.swift` in Xcode to
 
 1. ~~Pie overlay + app switcher~~
 2. ~~Polish: animations, sounds, app order, settings~~
-3. Launcher ring (pinned apps, folders, files)
+3. ~~Launcher ring (pinned apps, folders, files, websites)~~
 4. Per-app shortcut triggers (+ preset import/export)
 5. Music remote (Apple Music, Spotify)
 6. Settings, launch at login, signing and notarization

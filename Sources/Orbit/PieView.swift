@@ -5,7 +5,7 @@ import QuartzCore
 struct PieItem {
     let title: String
     let icon: CGImage?
-    var isFrontmost = false // gets a dot under its icon
+    var showsDot = false    // frontmost app (Running ring) or running app (Launcher ring)
     var isHidden = false    // ⌘H-hidden apps are drawn dimmed
 }
 
@@ -30,7 +30,10 @@ final class PieView: NSView {
     private let highlightLayer = CAShapeLayer()
     private let labelLayer = CATextLayer()
     private var iconLayers: [CALayer] = []
-    private let frontDot = CALayer()
+    private var dotLayers: [CALayer] = []
+    /// Centre text when nothing is highlighted (e.g. the ring's name), and when the ring is empty.
+    private var idleText = ""
+    private var emptyText = "No apps"
     private var items: [PieItem] = []
     private var animationGeneration = 0
 
@@ -55,11 +58,6 @@ final class PieView: NSView {
         labelLayer.font = NSFont.systemFont(ofSize: 12, weight: .medium)
         root.addSublayer(labelLayer)
 
-        frontDot.bounds = CGRect(x: 0, y: 0, width: 5, height: 5)
-        frontDot.cornerRadius = 2.5
-        frontDot.isHidden = true
-        root.addSublayer(frontDot)
-
         setAccessibilityRole(.group)
         setAccessibilityLabel("App switcher")
     }
@@ -83,8 +81,10 @@ final class PieView: NSView {
 
     // MARK: - Content
 
-    func setItems(_ newItems: [PieItem], scale: CGFloat) {
+    func setItems(_ newItems: [PieItem], scale: CGFloat, idleText: String = "", emptyText: String = "No apps") {
         items = newItems
+        self.idleText = idleText
+        self.emptyText = emptyText
         geometry.count = newItems.count
         selectedIndex = nil
 
@@ -113,16 +113,24 @@ final class PieView: NSView {
             l.opacity = newItems[i].isHidden ? 0.45 : 1
         }
 
-        if let front = newItems.firstIndex(where: \.isFrontmost) {
-            let p = geometry.iconCenter(of: front, radius: iconRadius)
-            frontDot.position = CGPoint(x: center.x + p.x, y: center.y + p.y - size / 2 - 6)
-            frontDot.isHidden = false
-        } else {
-            frontDot.isHidden = true
+        // Dots: pooled like the icons.
+        let dotted = newItems.indices.filter { newItems[$0].showsDot }
+        while dotLayers.count < dotted.count {
+            let d = CALayer()
+            d.bounds = CGRect(x: 0, y: 0, width: 5, height: 5)
+            d.cornerRadius = 2.5
+            layer?.insertSublayer(d, below: labelLayer)
+            dotLayers.append(d)
+        }
+        for (n, d) in dotLayers.enumerated() {
+            guard n < dotted.count else { d.isHidden = true; continue }
+            let p = geometry.iconCenter(of: dotted[n], radius: iconRadius)
+            d.position = CGPoint(x: center.x + p.x, y: center.y + p.y - size / 2 - 6)
+            d.isHidden = false
         }
 
         labelLayer.contentsScale = scale
-        labelLayer.string = newItems.isEmpty ? "No apps" : ""
+        labelLayer.string = newItems.isEmpty ? emptyText : idleText
         highlightLayer.opacity = 0
         applyColors()
         layoutStaticLayers()
@@ -151,7 +159,7 @@ final class PieView: NSView {
             labelLayer.string = items[index].title
         } else {
             highlightLayer.opacity = 0
-            labelLayer.string = items.isEmpty ? "No apps" : ""
+            labelLayer.string = items.isEmpty ? emptyText : idleText
         }
         CATransaction.commit()
         return true
@@ -255,7 +263,8 @@ final class PieView: NSView {
             hubLayer.fillColor = NSColor.controlBackgroundColor.cgColor
             highlightLayer.fillColor = NSColor.controlAccentColor.withAlphaComponent(0.35).cgColor
             labelLayer.foregroundColor = NSColor.labelColor.cgColor
-            frontDot.backgroundColor = NSColor.secondaryLabelColor.cgColor
+            let dotColor = NSColor.secondaryLabelColor.cgColor
+            dotLayers.forEach { $0.backgroundColor = dotColor }
             // Increase Contrast: solid background and a stronger outline.
             if NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast {
                 discLayer.fillColor = NSColor.windowBackgroundColor.cgColor

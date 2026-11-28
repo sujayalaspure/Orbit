@@ -81,6 +81,13 @@ final class Settings {
         static let excluded = "excludedBundleIDs"
         static let sounds = "soundsEnabled"
         static let order = "appOrder"
+        static let launcher = "launcherEnabled"
+    }
+
+    /// Whether the Launcher ring exists (switch to it with Tab or scrolling).
+    var launcherEnabled: Bool {
+        get { defaults.bool(forKey: Key.launcher) }
+        set { set(newValue, Key.launcher) }
     }
 
     private init() {
@@ -92,6 +99,7 @@ final class Settings {
             Key.excluded: [String](),
             Key.sounds: true,
             Key.order: AppOrder.recent.rawValue,
+            Key.launcher: true,
         ])
     }
 
