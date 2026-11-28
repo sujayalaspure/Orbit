@@ -5,8 +5,8 @@ import Carbon.HIToolbox
 ///
 /// Interaction model (both modes, no setting needed):
 /// - Keep holding the trigger, point at a slice, release → switch to it.
-/// - Release in the centre → the pie stays open; click a slice, use arrows + Return,
-///   or 1–9. Esc or a click outside closes it.
+/// - Release without pointing at a slice → the pie closes. While holding, a click
+///   on a slice also switches; Esc or a click outside closes it.
 ///
 /// Resource notes: nothing runs while the pie is closed. Mouse monitors and the
 /// temporary navigation hot keys exist only while it is visible.
@@ -47,7 +47,7 @@ final class PieController {
         if pieView.selectedIndex != nil {
             commitSelection()
         } else {
-            state = .sticky // released in the centre: stay open for click / keyboard
+            hide() // released without pointing at an app: dismiss
         }
     }
 
