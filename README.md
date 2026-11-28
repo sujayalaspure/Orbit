@@ -63,6 +63,12 @@ The app bundle is written to `build/Orbit.app`. Open `Package.swift` in Xcode to
 1. ~~Pie overlay + app switcher~~
 2. ~~Polish: animations, sounds, app order, settings~~
 3. ~~Launcher ring (pinned apps, folders, files, websites)~~
-4. Per-app shortcut triggers (+ preset import/export)
-5. Music remote (Apple Music, Spotify)
-6. Settings, launch at login, signing and notarization
+4. Per-app shortcut triggers (skipped for now)
+5. Music remote (skipped for now)
+6. Developer ID signing, notarization, auto-updates (skipped for now)
+
+## Install
+
+Download `Orbit-<version>.zip` from [Releases](../../releases), unzip, and move `Orbit.app` to Applications.
+The build is ad-hoc signed (not notarized), so the first time: right-click `Orbit.app` → **Open** → **Open**,
+or run `xattr -dr com.apple.quarantine /Applications/Orbit.app`. Then allow **Input Monitoring** when asked.
