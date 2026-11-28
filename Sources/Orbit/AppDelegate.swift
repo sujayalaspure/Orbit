@@ -3,7 +3,7 @@ import AppKit
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusItem: NSStatusItem?
     private let pie = PieController()
-    private let trigger = ModifierHoldTrigger(modifier: .maskAlternate, holdDuration: 1.0)
+    private let trigger = ModifierHoldTrigger(modifier: .maskAlternate, holdDuration: 0.6)
     private var permissionItem: NSMenuItem?
     private var retryTimer: Timer?
 
@@ -48,7 +48,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         let menu = NSMenu()
-        let hint = NSMenuItem(title: "Open pie: hold ⌥ for 1 second", action: nil, keyEquivalent: "")
+        let hint = NSMenuItem(title: "Open pie: hold ⌥ for 0.6 seconds", action: nil, keyEquivalent: "")
         hint.isEnabled = false
         menu.addItem(hint)
 

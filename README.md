@@ -4,7 +4,7 @@ A lightweight pie menu for macOS. Press a hotkey, flick toward an app, done.
 
 ## Phase 1 (current): app switcher
 
-- **Hold ⌥ (Option) on its own for 1 second** to open a pie of your running apps at the mouse pointer.
+- **Hold ⌥ (Option) on its own for 0.6 seconds** to open a pie of your running apps at the mouse pointer.
 - **Flick & release:** keep holding, point at an app, let go of ⌥.
 - **Release in the centre:** the pie stays open; click a slice, use the arrow keys + Return, or press 1–9.
 - **Close:** Esc or click outside.
@@ -26,7 +26,7 @@ Resource use is the top priority.
 
 How:
 - Pure AppKit + Core Animation, with no SwiftUI runtime.
-- The ⌥ trigger is a listen-only event tap on modifier changes only, so typing and mouse movement never wake Orbit. A second tap that cancels on keys and clicks is switched on only during the 1-second hold.
+- The ⌥ trigger is a listen-only event tap on modifier changes only, so typing and mouse movement never wake Orbit. A second tap that cancels on keys and clicks is switched on only during the 0.6-second hold.
 - Mouse monitors and keyboard navigation keys exist only while the pie is visible.
 - One panel, created once; icon layers are pooled and reused.
 - Icons rasterized once at the exact pixel size, cached per process, and pruned when apps quit.
