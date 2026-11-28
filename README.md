@@ -25,6 +25,7 @@ A lightweight pie menu for macOS. Hold ⌥, flick toward an app, done.
 - Hold duration: 0.2–1.5 s (default 0.6 s)
 - Pie position: at the mouse pointer or centre of the screen
 - App order: recently used first or launch order
+- Show up to: limit the Running ring to the 4, 6, 8, 10 or 12 most recent apps (default: all)
 - Haptic feedback and sounds on/off
 - Launch at login
 - Hidden apps: apps that never appear in the Running ring

@@ -16,6 +16,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     private let holdLabel = NSTextField(labelWithString: "")
     private let positionPopup = NSPopUpButton()
     private let orderPopup = NSPopUpButton()
+    private let limitPopup = NSPopUpButton()
     private let hapticsCheck = NSButton(checkboxWithTitle: "Haptic feedback on the trackpad", target: nil, action: nil)
     private let soundsCheck = NSButton(checkboxWithTitle: "Sounds when hovering and switching", target: nil, action: nil)
     private let loginCheck = NSButton(checkboxWithTitle: "Launch Orbit at login", target: nil, action: nil)
@@ -125,6 +126,10 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         orderPopup.target = self
         orderPopup.action = #selector(orderChanged)
 
+        limitPopup.addItems(withTitles: Settings.maxAppsChoices.map { $0 == 0 ? "All apps" : "\($0) apps" })
+        limitPopup.target = self
+        limitPopup.action = #selector(limitChanged)
+
         hapticsCheck.target = self
         hapticsCheck.action = #selector(hapticsChanged)
         soundsCheck.target = self
@@ -142,6 +147,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
             [label("Hold for:"), holdRow],
             [label("Show the pie:"), positionPopup],
             [label("Order apps:"), orderPopup],
+            [label("Show up to:"), limitPopup],
             [label("Feedback:"), feedback],
             [label("Startup:"), loginCheck],
         ])
@@ -233,6 +239,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         updateHoldLabel()
         positionPopup.selectItem(at: PiePosition.allCases.firstIndex(of: settings.piePosition) ?? 0)
         orderPopup.selectItem(at: AppOrder.allCases.firstIndex(of: settings.appOrder) ?? 0)
+        limitPopup.selectItem(at: Settings.maxAppsChoices.firstIndex(of: settings.maxApps) ?? 0)
         hapticsCheck.state = settings.hapticsEnabled ? .on : .off
         soundsCheck.state = settings.soundsEnabled ? .on : .off
         loginCheck.state = settings.launchAtLogin ? .on : .off
@@ -282,6 +289,10 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
 
     @objc private func orderChanged() {
         settings.appOrder = AppOrder.allCases[orderPopup.indexOfSelectedItem]
+    }
+
+    @objc private func limitChanged() {
+        settings.maxApps = Settings.maxAppsChoices[limitPopup.indexOfSelectedItem]
     }
 
     @objc private func hapticsChanged() { settings.hapticsEnabled = hapticsCheck.state == .on }

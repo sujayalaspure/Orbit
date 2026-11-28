@@ -82,6 +82,17 @@ final class Settings {
         static let sounds = "soundsEnabled"
         static let order = "appOrder"
         static let launcher = "launcherEnabled"
+        static let maxApps = "maxApps"
+    }
+
+    /// Choices for "Show up to"; 0 means no limit.
+    static let maxAppsChoices = [0, 4, 6, 8, 10, 12]
+
+    /// Most apps shown in the Running ring (0 = all). With "Recently used first",
+    /// this keeps the N most recent apps.
+    var maxApps: Int {
+        get { max(0, defaults.integer(forKey: Key.maxApps)) }
+        set { set(newValue, Key.maxApps) }
     }
 
     /// Whether the Launcher ring exists (switch to it with Tab or scrolling).
@@ -100,6 +111,7 @@ final class Settings {
             Key.sounds: true,
             Key.order: AppOrder.recent.rawValue,
             Key.launcher: true,
+            Key.maxApps: 0,
         ])
     }
 

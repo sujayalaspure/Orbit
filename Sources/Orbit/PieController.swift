@@ -102,6 +102,7 @@ final class PieController {
             provider.excludedBundleIDs = Set(settings.excludedBundleIDs)
             var running = provider.apps()
             if settings.appOrder == .recent { running = RecentOrder.sorted(running) }
+            if settings.maxApps > 0 { running = Array(running.prefix(settings.maxApps)) }
             apps = running
             provider.prune(keeping: apps)
             pinned = []
