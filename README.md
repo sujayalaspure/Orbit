@@ -6,8 +6,7 @@ A lightweight pie menu for macOS. Press a hotkey, flick toward an app, done.
 
 - **Hold ⌥ (Option) on its own for 0.6 seconds** to open a pie of your running apps at the mouse pointer.
 - **Flick & release:** keep holding, point at an app, let go of ⌥.
-- **Release anywhere else** (e.g. the centre): the pie closes without switching. Esc or a click outside also closes it.
-- **Close:** Esc or click outside.
+- **Release anywhere else** (e.g. the centre): the pie closes without switching. Esc also closes it.
 - Using ⌥ for anything else (⌥E, ⌥⌘…, ⌥-click) cancels the hold, so normal shortcuts aren't affected.
 - Works over full-screen apps and on every Space; never steals focus while open.
 
