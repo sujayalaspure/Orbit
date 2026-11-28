@@ -1,0 +1,129 @@
+import AppKit
+import CoreGraphics
+
+/// Fires when a modifier key (⌥ by default) is held *on its own* for `holdDuration`.
+///
+/// Resource design:
+/// - A listen-only event tap on `flagsChanged` only, so the process wakes just when
+///   a modifier key goes up or down, never on ordinary typing or mouse movement.
+/// - A second "cancel" tap (keys, clicks, scroll) exists but stays disabled; it's
+///   switched on only during the hold window, so typing ⌥-shortcuts (⌥E, ⌥-click…)
+///   cancels the hold instead of opening the pie.
+/// - Needs the Input Monitoring permission (narrower than Accessibility).
+final class ModifierHoldTrigger {
+    var onActivate: (() -> Void)?
+    var onRelease: (() -> Void)?
+
+    let holdDuration: TimeInterval
+    private let modifier: CGEventFlags
+
+    private var flagsTap: CFMachPort?
+    private var cancelTap: CFMachPort?
+    private var pending: DispatchWorkItem?
+    private var isModifierDown = false
+    private var didActivate = false
+
+    private static let relevantFlags: CGEventFlags = [.maskAlternate, .maskCommand, .maskControl, .maskShift, .maskSecondaryFn]
+
+    init(modifier: CGEventFlags = .maskAlternate, holdDuration: TimeInterval = 1.0) {
+        self.modifier = modifier
+        self.holdDuration = holdDuration
+    }
+
+    static var hasPermission: Bool { CGPreflightListenEventAccess() }
+
+    /// Asks macOS for Input Monitoring access (shows the system prompt once).
+    @discardableResult
+    static func requestPermission() -> Bool { CGRequestListenEventAccess() }
+
+    /// Returns false if the taps couldn't be created (usually: permission not granted yet).
+    @discardableResult
+    func start() -> Bool {
+        guard flagsTap == nil else { return true }
+        let me = Unmanaged.passUnretained(self).toOpaque()
+
+        let flagsMask = CGEventMask(1 << CGEventType.flagsChanged.rawValue)
+        guard let flags = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap,
+                                            options: .listenOnly, eventsOfInterest: flagsMask,
+                                            callback: ModifierHoldTrigger.callback, userInfo: me)
+        else { return false }
+
+        let cancelTypes: [CGEventType] = [.keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown, .scrollWheel]
+        let cancelMask = cancelTypes.reduce(CGEventMask(0)) { $0 | CGEventMask(1 << $1.rawValue) }
+        let cancel = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap,
+                                       options: .listenOnly, eventsOfInterest: cancelMask,
+                                       callback: ModifierHoldTrigger.callback, userInfo: me)
+
+        for tap in [flags, cancel].compactMap({ $0 }) {
+            let source = CFMachPortCreateRunLoopSource(nil, tap, 0)
+            CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
+        }
+        flagsTap = flags
+        cancelTap = cancel
+        if let cancel { CGEvent.tapEnable(tap: cancel, enable: false) }
+        return true
+    }
+
+    // MARK: - Event handling
+
+    private static let callback: CGEventTapCallBack = { _, type, event, userInfo in
+        guard let userInfo else { return Unmanaged.passUnretained(event) }
+        let trigger = Unmanaged<ModifierHoldTrigger>.fromOpaque(userInfo).takeUnretainedValue()
+        trigger.handle(type: type, event: event)
+        return Unmanaged.passUnretained(event)
+    }
+
+    private func handle(type: CGEventType, event: CGEvent) {
+        switch type {
+        case .tapDisabledByTimeout, .tapDisabledByUserInput:
+            // macOS can switch a tap off; turn the flags tap back on.
+            if let flagsTap { CGEvent.tapEnable(tap: flagsTap, enable: true) }
+        case .flagsChanged:
+            let pressed = event.flags.intersection(Self.relevantFlags)
+            if pressed == modifier {
+                if !isModifierDown { modifierWentDown() }
+            } else if isModifierDown {
+                // ⌥ released, or another modifier joined it (⌥⌘…): end the hold.
+                modifierWentUp()
+            }
+        default:
+            // Any key, click or scroll during the hold window means the user is using
+            // ⌥ for something else, so cancel.
+            cancelPending()
+        }
+    }
+
+    private func modifierWentDown() {
+        isModifierDown = true
+        didActivate = false
+        setCancelTap(enabled: true)
+        let work = DispatchWorkItem { [weak self] in
+            guard let self, self.isModifierDown else { return }
+            self.pending = nil
+            self.didActivate = true
+            self.setCancelTap(enabled: false)
+            self.onActivate?()
+        }
+        pending = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + holdDuration, execute: work)
+    }
+
+    private func modifierWentUp() {
+        isModifierDown = false
+        cancelPending()
+        if didActivate {
+            didActivate = false
+            onRelease?()
+        }
+    }
+
+    private func cancelPending() {
+        pending?.cancel()
+        pending = nil
+        setCancelTap(enabled: false)
+    }
+
+    private func setCancelTap(enabled: Bool) {
+        if let cancelTap { CGEvent.tapEnable(tap: cancelTap, enable: enabled) }
+    }
+}

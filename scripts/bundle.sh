@@ -19,5 +19,7 @@ if [[ "$CONFIG" == "release" ]]; then
 fi
 
 # Ad-hoc signature so macOS will launch it locally. Release builds get a Developer ID later.
-codesign --force --sign - "$APP" >/dev/null
+# The designated requirement is pinned to the bundle ID so the Input Monitoring
+# permission survives rebuilds (by default an ad-hoc signature changes every build).
+codesign --force --sign - -r='designated => identifier "app.orbit.Orbit"' "$APP" >/dev/null
 echo "Built $APP"

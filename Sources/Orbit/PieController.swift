@@ -4,16 +4,15 @@ import Carbon.HIToolbox
 /// Owns the panel and the open/select/close lifecycle.
 ///
 /// Interaction model (both modes, no setting needed):
-/// - Hold the trigger, point at a slice, release → switch to it.
-/// - Tap the trigger (release within `tapThreshold`) → the pie stays open;
-///   click a slice, use ←/→ + Return, or 1–9. Esc / click outside / trigger again closes.
+/// - Keep holding the trigger, point at a slice, release → switch to it.
+/// - Release in the centre → the pie stays open; click a slice, use arrows + Return,
+///   or 1–9. Esc or a click outside closes it.
 ///
 /// Resource notes: nothing runs while the pie is closed. Mouse monitors and the
 /// temporary navigation hot keys exist only while it is visible.
 final class PieController {
-    private enum State { case hidden, holding(openedAt: TimeInterval), sticky }
+    private enum State { case hidden, holding, sticky }
 
-    private let tapThreshold: TimeInterval = 0.25
     private let panel = PiePanel()
     private let pieView: PieView
     private let provider = RunningAppsProvider()
@@ -43,13 +42,11 @@ final class PieController {
     }
 
     func triggerReleased() {
-        guard case let .holding(openedAt) = state else { return }
+        guard case .holding = state else { return }
         if pieView.selectedIndex != nil {
             commitSelection()
-        } else if ProcessInfo.processInfo.systemUptime - openedAt < tapThreshold {
-            state = .sticky
         } else {
-            hide() // held, then released in the centre: cancel
+            state = .sticky // released in the centre: stay open for click / keyboard
         }
     }
 
@@ -82,7 +79,7 @@ final class PieController {
         panel.setFrameOrigin(origin)
         panel.orderFrontRegardless()
 
-        state = .holding(openedAt: ProcessInfo.processInfo.systemUptime)
+        state = .holding
         startMonitoring()
         updateSelection(for: mouse)
     }

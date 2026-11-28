@@ -4,11 +4,14 @@ A lightweight pie menu for macOS. Press a hotkey, flick toward an app, done.
 
 ## Phase 1 (current): app switcher
 
-- **⌥Space** opens a pie of your running apps at the mouse pointer.
-- **Hold & release:** hold ⌥Space, point at an app, let go.
-- **Tap & click:** tap ⌥Space, then click a slice, use ←/→ + Return, or press 1–9.
-- **Close:** Esc, click outside, or ⌥Space again.
+- **Hold ⌥ (Option) on its own for 1 second** to open a pie of your running apps at the mouse pointer.
+- **Flick & release:** keep holding, point at an app, let go of ⌥.
+- **Release in the centre:** the pie stays open; click a slice, use the arrow keys + Return, or press 1–9.
+- **Close:** Esc or click outside.
+- Using ⌥ for anything else (⌥E, ⌥⌘…, ⌥-click) cancels the hold, so normal shortcuts aren't affected.
 - Works over full-screen apps and on every Space; never steals focus while open.
+
+**Permission:** the first launch asks for **Input Monitoring** (System Settings → Privacy & Security). Orbit only listens for modifier-key changes and never reads what you type.
 
 ## Performance goals
 
@@ -23,7 +26,7 @@ Resource use is the top priority.
 
 How:
 - Pure AppKit + Core Animation, with no SwiftUI runtime.
-- Carbon hot keys instead of an event tap, so nothing runs until you press the trigger and no Accessibility permission is needed.
+- The ⌥ trigger is a listen-only event tap on modifier changes only, so typing and mouse movement never wake Orbit. A second tap that cancels on keys and clicks is switched on only during the 1-second hold.
 - Mouse monitors and keyboard navigation keys exist only while the pie is visible.
 - One panel, created once; icon layers are pooled and reused.
 - Icons rasterized once at the exact pixel size, cached per process, and pruned when apps quit.
