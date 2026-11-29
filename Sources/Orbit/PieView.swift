@@ -31,6 +31,8 @@ final class PieView: NSView {
     private let labelLayer = CATextLayer()
     private var iconLayers: [CALayer] = []
     private var dotLayers: [CALayer] = []
+    /// "1"–"9" under the first nine icons: the number keys that pick them.
+    private var numberLayers: [CATextLayer] = []
     /// Centre text when nothing is highlighted (e.g. the ring's name), and when the ring is empty.
     private var idleText = ""
     private var emptyText = "No apps"
@@ -125,8 +127,28 @@ final class PieView: NSView {
         for (n, d) in dotLayers.enumerated() {
             guard n < dotted.count else { d.isHidden = true; continue }
             let p = geometry.iconCenter(of: dotted[n], radius: iconRadius)
-            d.position = CGPoint(x: center.x + p.x, y: center.y + p.y - size / 2 - 6)
+            d.position = CGPoint(x: center.x + p.x, y: center.y + p.y + size / 2 + 5)
             d.isHidden = false
+        }
+
+        // Number hints: pooled, at most nine (keys 1–9).
+        let numbered = min(newItems.count, 9)
+        while numberLayers.count < numbered {
+            let t = CATextLayer()
+            t.alignmentMode = .center
+            t.fontSize = 10
+            t.font = NSFont.monospacedDigitSystemFont(ofSize: 10, weight: .semibold)
+            t.bounds = CGRect(x: 0, y: 0, width: 16, height: 13)
+            t.string = "\(numberLayers.count + 1)"
+            layer?.insertSublayer(t, below: labelLayer)
+            numberLayers.append(t)
+        }
+        for (i, t) in numberLayers.enumerated() {
+            guard i < numbered else { t.isHidden = true; continue }
+            let p = geometry.iconCenter(of: i, radius: iconRadius)
+            t.position = CGPoint(x: center.x + p.x, y: center.y + p.y - size / 2 - 9)
+            t.contentsScale = scale
+            t.isHidden = false
         }
 
         labelLayer.contentsScale = scale
@@ -265,6 +287,7 @@ final class PieView: NSView {
             labelLayer.foregroundColor = NSColor.labelColor.cgColor
             let dotColor = NSColor.secondaryLabelColor.cgColor
             dotLayers.forEach { $0.backgroundColor = dotColor }
+            numberLayers.forEach { $0.foregroundColor = dotColor }
             // Increase Contrast: solid background and a stronger outline.
             if NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast {
                 discLayer.fillColor = NSColor.windowBackgroundColor.cgColor

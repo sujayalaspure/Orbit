@@ -12,6 +12,12 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
 
     // General
     private let triggerPopup = NSPopUpButton()
+    private lazy var fnHint: NSTextField = {
+        let f = caption("Set System Settings → Keyboard → \"Press 🌐 key to\" to \"Do Nothing\", or macOS will also act on the key.")
+        f.preferredMaxLayoutWidth = 260
+        return f
+    }()
+    private var generalItem: NSTabViewItem?
     private let holdSlider = NSSlider()
     private let holdLabel = NSTextField(labelWithString: "")
     private let positionPopup = NSPopUpButton()
@@ -45,7 +51,9 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         super.init(window: window)
         window.delegate = self
 
-        tabs.addTabViewItem(tab("General", symbol: "gearshape", view: buildGeneral()))
+        let general = tab("General", symbol: "gearshape", view: buildGeneral())
+        generalItem = general
+        tabs.addTabViewItem(general)
         tabs.addTabViewItem(tab("Launcher", symbol: "square.grid.2x2", view: buildLauncher()))
         tabs.addTabViewItem(tab("Hidden Apps", symbol: "eye.slash", view: buildHidden()))
 
@@ -142,8 +150,14 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         loginCheck.target = self
         loginCheck.action = #selector(loginChanged)
 
+        let triggerCell = NSStackView(views: [triggerPopup, fnHint])
+        triggerCell.orientation = .vertical
+        triggerCell.alignment = .leading
+        triggerCell.spacing = 4
+        fnHint.isHidden = settings.triggerKey != .fn
+
         let grid = NSGridView(views: [
-            [label("Open the pie by holding:"), triggerPopup],
+            [label("Open the pie by holding:"), triggerCell],
             [label("Hold for:"), holdRow],
             [label("Show the pie:"), positionPopup],
             [label("Order apps:"), orderPopup],
@@ -274,6 +288,21 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
 
     @objc private func triggerChanged() {
         settings.triggerKey = TriggerKey.allCases[triggerPopup.indexOfSelectedItem]
+        let showHint = settings.triggerKey == .fn
+        guard fnHint.isHidden == showHint else { return }
+        // Grow or shrink by the note's height, keeping the top edge where it is.
+        // (The tab controller only resizes itself on tab switches.)
+        let delta = (fnHint.fittingSize.height + 4) * (showHint ? 1 : -1)
+        fnHint.isHidden = !showHint
+        if let vc = generalItem?.viewController {
+            vc.preferredContentSize.height += delta
+        }
+        if let w = window {
+            var frame = w.frame
+            frame.size.height += delta
+            frame.origin.y -= delta
+            w.setFrame(frame, display: true, animate: true)
+        }
     }
 
     @objc private func holdChanged() {

@@ -49,6 +49,9 @@ final class PieController {
         if case .hidden = state { show() }
     }
 
+    /// A key the pie doesn't use was pressed while it's open: close without acting.
+    func dismiss() { hide() }
+
     func triggerReleased() {
         guard case .holding = state else { return }
         if pieView.selectedIndex != nil {
@@ -232,7 +235,9 @@ final class PieController {
     /// Registers a key both with the trigger modifier (still held) and without it.
     private func registerHeld(_ key: Int, _ action: @escaping () -> Void) -> [UInt32] {
         let held = Settings.shared.triggerKey.carbonModifier
-        return [held, 0].compactMap { mods in
+        // Fn has no Carbon modifier (0), so register once rather than twice.
+        let combos: [UInt32] = held == 0 ? [0] : [held, 0]
+        return combos.compactMap { mods in
             let id = HotkeyCenter.shared.register(keyCode: UInt32(key), modifiers: mods, onPress: action)
             return id != 0 ? id : nil
         }

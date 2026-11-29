@@ -15,13 +15,13 @@ A lightweight pie menu for macOS. Hold ⌥, flick toward an app, done.
 - **Release anywhere else** (e.g. the centre): the pie closes without switching. Esc also closes it.
 - Using ⌥ for anything else (⌥E, ⌥⌘…, ⌥-click) cancels the hold, so normal shortcuts aren't affected.
 - Works over full-screen apps and on every Space; never steals focus while open.
-- Apps are ordered most-recently-used first (or by launch order). The frontmost app has a dot under it; ⌘H-hidden apps are dimmed.
+- Apps are ordered most-recently-used first (or by launch order). Each of the first nine apps shows its number key (1–9) below it, the frontmost app has a dot above it, and ⌘H-hidden apps are dimmed.
 - Smooth scale-and-fade open/close, subtle hover/switch sounds and trackpad haptics.
 - Respects Reduce Motion (fade only) and Increase Contrast (solid background).
 - **Launcher ring:** press **Tab** or **scroll** while the pie is open to switch between running apps and your pinned apps, folders, files and websites. Pinned apps that are running get a dot. Can be turned off in Settings.
 
 **Settings** (menu-bar icon → Settings…, ⌘, or open the app again), in three tabs:
-- Trigger key: ⌥ Option, ⌃ Control, ⌘ Command or ⇧ Shift
+- Trigger key: ⌥ Option, ⌃ Control, ⌘ Command, ⇧ Shift or fn / 🌐 Globe (for fn, set System Settings → Keyboard → "Press 🌐 key to" to "Do Nothing")
 - Hold duration: 0.2–1.5 s (default 0.6 s)
 - Pie position: at the mouse pointer or centre of the screen
 - App order: recently used first or launch order
@@ -61,6 +61,9 @@ Requires Xcode 16+ (Swift 6 toolchain), macOS 14+.
 ```bash
 make run     # build release .app and launch it
 make test    # unit tests
+make release VERSION=0.2.0               # test, build, zip, tag, push, GitHub release
+make release VERSION=0.2.0 NOTES=notes.md # use your own "What's new" text
+make release VERSION=0.2.0 DRY_RUN=1     # build and zip only
 ```
 
 The app bundle is written to `build/Orbit.app`. Open `Package.swift` in Xcode to develop.

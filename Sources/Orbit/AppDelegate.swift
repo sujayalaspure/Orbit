@@ -17,6 +17,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         trigger.onActivate = { [weak self] in self?.pie.triggerPressed() }
         trigger.onRelease = { [weak self] in self?.pie.triggerReleased() }
+        trigger.onInterrupt = { [weak self] in self?.pie.dismiss() }
 
         NotificationCenter.default.addObserver(self, selector: #selector(settingsChanged),
                                                name: Settings.didChange, object: nil)

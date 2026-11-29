@@ -2,7 +2,7 @@ import AppKit
 import ServiceManagement
 
 enum TriggerKey: String, CaseIterable {
-    case option, control, command, shift
+    case option, control, command, shift, fn
 
     var flags: CGEventFlags {
         switch self {
@@ -10,6 +10,7 @@ enum TriggerKey: String, CaseIterable {
         case .control: .maskControl
         case .command: .maskCommand
         case .shift: .maskShift
+        case .fn: .maskSecondaryFn
         }
     }
 
@@ -19,6 +20,7 @@ enum TriggerKey: String, CaseIterable {
         case .control: "⌃"
         case .command: "⌘"
         case .shift: "⇧"
+        case .fn: "fn"
         }
     }
 
@@ -29,6 +31,7 @@ enum TriggerKey: String, CaseIterable {
         case .control: 0x1000 // controlKey
         case .command: 0x0100 // cmdKey
         case .shift: 0x0200 // shiftKey
+        case .fn: 0 // Carbon hot keys have no Fn modifier; they match with Fn held anyway
         }
     }
 
@@ -38,6 +41,7 @@ enum TriggerKey: String, CaseIterable {
         case .control: "⌃ Control"
         case .command: "⌘ Command"
         case .shift: "⇧ Shift"
+        case .fn: "fn / 🌐 Globe"
         }
     }
 }

@@ -9,10 +9,17 @@ import CoreGraphics
 /// - A second "cancel" tap (keys, clicks, scroll) exists but stays disabled; it's
 ///   switched on only during the hold window, so typing ⌥-shortcuts (⌥E, ⌥-click…)
 ///   cancels the hold instead of opening the pie.
+/// - While the pie is open the cancel tap stays on for key presses only, so a key the
+///   pie doesn't use (⌥⌫ to delete a word…) closes it. The key still reaches the app.
 /// - Needs the Input Monitoring permission (narrower than Accessibility).
 final class ModifierHoldTrigger {
     var onActivate: (() -> Void)?
     var onRelease: (() -> Void)?
+    /// The pie is open and a key it doesn't use was pressed (e.g. ⌥⌫): close it without acting.
+    var onInterrupt: (() -> Void)?
+
+    /// Keys the open pie handles itself: Tab, 1–9, Esc, Return/Enter, arrows.
+    private static let pieKeys: Set<Int64> = [48, 18, 19, 20, 21, 23, 22, 26, 28, 25, 53, 36, 76, 123, 124, 125, 126]
 
     /// Both can change at runtime (from Settings); they take effect on the next press.
     var holdDuration: TimeInterval
@@ -89,7 +96,16 @@ final class ModifierHoldTrigger {
                 // ⌥ released, or another modifier joined it (⌥⌘…): end the hold.
                 modifierWentUp()
             }
+        case .keyDown where didActivate:
+            // Pie is open: its own keys are fine; any other key means ⌥ was meant for typing.
+            let key = event.getIntegerValueField(.keyboardEventKeycode)
+            guard !Self.pieKeys.contains(key) else { return }
+            didActivate = false   // so releasing ⌥ won't open anything
+            setCancelTap(enabled: false)
+            onInterrupt?()
         default:
+            // While the pie is open, clicks and scrolls belong to the pie.
+            guard !didActivate else { return }
             // Any key, click or scroll during the hold window means the user is using
             // ⌥ for something else, so cancel.
             cancelPending()
@@ -103,8 +119,7 @@ final class ModifierHoldTrigger {
         let work = DispatchWorkItem { [weak self] in
             guard let self, self.isModifierDown else { return }
             self.pending = nil
-            self.didActivate = true
-            self.setCancelTap(enabled: false)
+            self.didActivate = true   // cancel tap stays on to catch non-pie keys
             self.onActivate?()
         }
         pending = work
