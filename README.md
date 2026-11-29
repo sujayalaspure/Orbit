@@ -64,6 +64,7 @@ make test    # unit tests
 make release VERSION=0.2.0               # test, build, zip, tag, push, GitHub release
 make release VERSION=0.2.0 NOTES=notes.md # use your own "What's new" text
 make release VERSION=0.2.0 DRY_RUN=1     # build and zip only
+swift scripts/make-icon.swift            # redraw Resources/AppIcon.icns
 ```
 
 The app bundle is written to `build/Orbit.app`. Open `Package.swift` in Xcode to develop.

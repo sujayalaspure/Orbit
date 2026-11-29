@@ -6,6 +6,8 @@
 	<string>Orbit</string>
 	<key>CFBundleExecutable</key>
 	<string>Orbit</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
 	<key>CFBundleIdentifier</key>
 	<string>app.orbit.Orbit</string>
 	<key>CFBundleName</key>
