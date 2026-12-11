@@ -32,6 +32,7 @@ final class PieController {
     private var lastRingSwitch: TimeInterval = 0
     private var pieCenter: CGPoint = .zero   // screen coordinates
     private var flickOrigin: CGPoint = .zero // pointer position when the pie opened
+    private var pointerMoved = false // no mouse selection until the pointer moves after opening
     private var monitors: [Any] = []
     private var navHotkeys: [UInt32] = []
     private var digitHotkeys: [UInt32] = []
@@ -87,6 +88,7 @@ final class PieController {
         }
         pieCenter = CGPoint(x: origin.x + size / 2, y: origin.y + size / 2)
         flickOrigin = mouse
+        pointerMoved = false
         panel.setFrameOrigin(origin)
         pieView.animateIn()
         panel.orderFrontRegardless()
@@ -273,6 +275,12 @@ final class PieController {
     }
 
     private func updateSelection(for mouse: CGPoint) {
+        // At a screen edge the pie is nudged inward, so the resting pointer can sit on a
+        // slice; ignore it until it moves on purpose, or releasing would switch apps.
+        if !pointerMoved {
+            guard hypot(mouse.x - flickOrigin.x, mouse.y - flickOrigin.y) > 10 else { return }
+            pointerMoved = true
+        }
         let offset = CGPoint(x: mouse.x - pieCenter.x, y: mouse.y - pieCenter.y)
         let overPie = hypot(offset.x, offset.y) <= PieView.outerRadius + PieView.margin
         // Over the pie: use its real geometry. Elsewhere: measure the flick direction
